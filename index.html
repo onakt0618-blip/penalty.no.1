@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ペナルティ管理</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', 'Hiragino Sans', sans-serif; background: #f0f2f5; min-height: 100vh; padding: 6px 4px; max-width: 480px; margin: 0 auto; overflow-x: hidden; box-sizing: border-box; }
+  h1 { text-align: center; font-size: 1rem; color: #1a1a2e; margin-bottom: 10px; letter-spacing: 0.05em; }
+  .tab-bar { display: flex; gap: 2px; width: 100%; }
+  .tab-btn { padding: 5px 2px; border: none; border-radius: 6px 6px 0 0; font-size: 0.58rem; font-weight: 700; cursor: pointer; background: #dde3ec; color: #888; white-space: nowrap; flex: 1; min-width: 0; }
+  .tab-bar { flex-wrap: nowrap; overflow-x: visible; }
+  .tab-btn.active { background: #1a1a2e; color: #fff; }
+  .tab-btn:not(.active):hover { background: #c8d0dc; }
+  .main-table { width: 100%; max-width: 100%; min-width: 0; border-collapse: collapse; background: #fff; border-radius: 0 10px 10px 10px; overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,0.09); table-layout: fixed; box-sizing: border-box; }
+  .main-table thead tr { background: #1a1a2e; color: #fff; }
+  .main-table thead th { padding: 6px 3px; font-size: 0.65rem; font-weight: 600; text-align: center; }
+  .main-table tbody tr.member-row { border-bottom: 1px solid #e8eaf0; }
+  .main-table tbody tr.member-row:hover { background: #f8f9fb; }
+  .main-table td { padding: 4px 3px; text-align: center; vertical-align: middle; }
+  .main-table td:first-child { padding: 4px 0px; }
+  /* メイン表の列幅：管理者モード（7列）と閲覧モード（5列）で個別に100%になるよう固定値で定義 */
+  .mcol1 { width: 8%; }
+  .mcol2 { width: 19%; }
+  .mcol3 { width: 15%; }
+  .mcol4 { width: 15%; }
+  .mcol5 { width: 15%; }
+  .mcol6 { width: 14%; }
+  .mcol7 { width: 14%; }
+  body.view-mode .mcol1 { width: 11%; }
+  body.view-mode .mcol2 { width: 26%; }
+  body.view-mode .mcol3 { width: 21%; }
+  body.view-mode .mcol4 { width: 21%; }
+  body.view-mode .mcol5 { width: 21%; }
+  body.view-mode .mcol6 { width: 0; }
+  body.view-mode .mcol7 { width: 0; }
+  /* 詳細欄（ペナルティ履歴）の列幅：同様に管理者/閲覧モードで固定値 */
+  .dcol1 { width: 8%; }
+  .dcol2 { width: 19%; }
+  .dcol3 { width: 15%; }
+  .dcol4 { width: 15%; }
+  .dcol5 { width: 15%; }
+  .dcol6 { width: 14%; }
+  .dcol7 { width: 14%; }
+  body.view-mode .dcol1 { width: 9%; }
+  body.view-mode .dcol2 { width: 22%; }
+  body.view-mode .dcol3 { width: 17%; }
+  body.view-mode .dcol4 { width: 17%; }
+  body.view-mode .dcol5 { width: 17%; }
+  body.view-mode .dcol6 { width: 18%; }
+  body.view-mode .dcol7 { width: 0; }
+  .detail-row { background: #f4f6fb; }
+  .detail-row td { padding: 0; box-sizing: border-box; }
+  .detail-inner { padding: 2px 0 3px 0; overflow: hidden; width: 100%; max-width: 100%; box-sizing: border-box; max-height: 0; opacity: 0; transition: max-height 0.28s ease, opacity 0.22s ease; }
+  .detail-inner.open { opacity: 1; }
+  .detail-inner table { width: 100%; border-collapse: collapse; }
+  .detail-inner th { font-size: 0.55rem; color: #666; padding: 1px 2px; text-align: center; background: #e3e7f0; border-bottom: 1px solid #d4d9e3; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.1; }
+  .detail-inner th:first-child { border-radius: 6px 0 0 0; }
+  .detail-inner th:last-child { border-radius: 0 6px 0 0; }
+  .detail-inner td { font-size: 0.58rem; padding: 1px 2px; border-bottom: 1px solid #eef0f5; text-align: center; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.1; }
+  .detail-inner tr:last-child td { border-bottom: none; }
+  .name-cell { text-align: left; font-weight: 700; font-size: 0.74rem; padding-left: 2px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .total-cell { font-size: 0.82rem; font-weight: 700; color: #333; }
+  .total-cell.zero { color: #27ae60; }
+  .geibinkan-wrap { display: flex; align-items: center; justify-content: center; width: 100%; }
+  .geibinkan-wrap input { width: 36px; padding: 2px; border: 1.5px solid #ddd; border-radius: 5px; font-size: 0.78rem; font-weight: 700; text-align: center; color: #333; background: #fff; outline: none; flex-shrink: 0; }
+  .geibinkan-cell { }
+  .geibinkan-cell.zero .geibinkan-wrap input { color: #aaa; }
+  .geibinkan-wrap input[type="number"] { -moz-appearance: textfield; }
+  .geibinkan-wrap input[type="number"]::-webkit-inner-spin-button,
+  .geibinkan-wrap input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .inp-p { width: 90%; max-width: 36px; padding: 2px; border: 1.5px solid #ddd; border-radius: 5px; font-size: 0.78rem; text-align: center; outline: none; }
+  .inp-p:focus { border-color: #e74c3c; }
+  .inp-p[type="number"] { -moz-appearance: textfield; }
+  .inp-p[type="number"]::-webkit-inner-spin-button,
+  .inp-p[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .date-input { width: 100%; max-width: 92px; padding: 2px 2px; border: 1.5px solid #ddd; border-radius: 5px; font-size: 0.58rem; outline: none; box-sizing: border-box; }
+  .date-input:focus { border-color: #2980b9; }
+  .add-btn { background: #e74c3c; color: #fff; border: none; border-radius: 5px; padding: 3px 6px; font-size: 0.68rem; cursor: pointer; font-weight: 600; }
+  .add-btn:hover { background: #c0392b; }
+  .resolve-btn { background: #ecf0f1; color: #555; border: none; border-radius: 5px; padding: 3px 5px; font-size: 0.65rem; cursor: pointer; margin-left: 2px; }
+  .resolve-btn:hover { background: #bdc3c7; }
+  .del-btn { background: none; color: #ccc; border: none; font-size: 0.85rem; cursor: pointer; padding: 1px 3px; }
+  .del-btn:hover { color: #e74c3c; }
+  .toggle-btn { background: none; border: 0.5px solid #ccc; border-radius: 5px; cursor: pointer; font-size: 0.58rem; color: #666; padding: 2px 2px; white-space: nowrap; }
+  .toggle-btn.has-unresolved { background: #fff; border-color: #999; color: #333; font-weight: 700; }
+  .status-badge { display: inline-block; font-size: 0.58rem; font-weight: 700; padding: 1px 4px; border-radius: 8px; }
+  .status-resolved { background: #eafaf1; color: #27ae60; }
+  .status-open { background: #fef9e7; color: #e67e22; }
+  .status-overdue { background: #fdecea; color: #e74c3c; }
+  .bottom-bar { display: flex; justify-content: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .export-btn { background: #2980b9; color: #fff; border: none; border-radius: 7px; padding: 6px 14px; font-size: 0.8rem; cursor: pointer; font-weight: 600; }
+  .add-member-btn { background: #27ae60; color: #fff; border: none; border-radius: 7px; padding: 6px 14px; font-size: 0.8rem; cursor: pointer; font-weight: 600; }
+  .flash { animation: flashAnim 0.5s ease; }
+  @keyframes flashAnim { 0% { background: #fde8e8; } 100% { background: transparent; } }
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 100; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: #fff; border-radius: 14px; padding: 24px 24px 18px; width: 280px; box-shadow: 0 8px 32px rgba(0,0,0,0.18); }
+  .modal h2 { font-size: 0.95rem; margin-bottom: 12px; color: #1a1a2e; }
+  .modal input { width: 100%; padding: 7px 10px; border: 1.5px solid #ddd; border-radius: 7px; font-size: 0.9rem; margin-bottom: 12px; outline: none; }
+  .modal input:focus { border-color: #27ae60; }
+  .modal-btns { display: flex; gap: 8px; justify-content: flex-end; }
+  .modal-btns button { padding: 6px 16px; border: none; border-radius: 6px; font-size: 0.85rem; cursor: pointer; font-weight: 600; }
+  .modal-ok { background: #27ae60; color: #fff; }
+  .modal-cancel { background: #ecf0f1; color: #555; }
+  .admin-only { display: table-cell; }
+  body.view-mode .admin-only { display: none !important; }
+  body.view-mode .geibinkan-wrap input { pointer-events: none; border-color: transparent; background: transparent; color: #333; }
+  body.view-mode .date-input { pointer-events: none; border-color: transparent; background: transparent; }
+  body.view-mode .toggle-btn { pointer-events: auto; }
+  #loading { text-align:center; padding: 30px; font-size: 0.9rem; color: #888; }
+  .saving-indicator { display:none; position:fixed; bottom:12px; right:12px; background:#1a1a2e; color:#fff; padding:6px 12px; border-radius:8px; font-size:0.75rem; z-index:200; }
+</style>
+</head>
+<body class="view-mode">
+
+<div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+  <input type="password" id="pwInput" placeholder="管理者パスワード" style="padding:5px 8px;border:1.5px solid #ddd;border-radius:6px;font-size:0.75rem;width:150px;outline:none;">
+  <button id="unlockBtn" style="background:#1a1a2e;color:#fff;border:none;border-radius:6px;padding:5px 12px;font-size:0.75rem;cursor:pointer;font-weight:600;">🔓 解除</button>
+  <button id="lockBtn" style="display:none;background:#e74c3c;color:#fff;border:none;border-radius:6px;padding:5px 12px;font-size:0.75rem;cursor:pointer;font-weight:600;">🔒 ロック</button>
+  <button id="undoBtn" onclick="undoAction()" style="display:none;background:#555;color:#fff;border:none;border-radius:6px;padding:5px 12px;font-size:0.75rem;cursor:pointer;font-weight:600;">↩ 元に戻す</button>
+</div>
+
+<div class="tab-bar">
+  <button class="tab-btn active" id="tab-notice">⚡通知</button>
+  <button class="tab-btn" id="tab-unresolved">🔴未解消</button>
+  <button class="tab-btn" id="tab-64">64期</button>
+  <button class="tab-btn" id="tab-65">65期</button>
+  <button class="tab-btn" id="tab-66">66期</button>
+</div>
+
+<div id="loading">データ読み込み中...</div>
+<div id="notice-panel" style="display:none;width:100%;flex-direction:column;gap:10px;">
+  <!-- ペナルティ発生通知 -->
+  <div style="background:#fff;border-radius:0 10px 10px 10px;box-shadow:0 2px 12px rgba(0,0,0,0.09);padding:12px;">
+    <div style="font-size:0.78rem;font-weight:700;color:#1a1a2e;margin-bottom:8px;">⚡ ペナルティ発生通知</div>
+    <div id="noticeList" style="display:flex;flex-direction:column;gap:6px;">
+      <div style="color:#bbb;font-size:0.75rem;text-align:center;padding:16px;">通知はまだありません</div>
+    </div>
+  </div>
+</div>
+
+<div id="unresolved-panel" style="display:none;width:100%;flex-direction:column;gap:10px;">
+  <!-- 未解消一覧 -->
+  <div style="background:#fff;border-radius:0 10px 10px 10px;box-shadow:0 2px 12px rgba(0,0,0,0.09);padding:12px;">
+    <div style="font-size:0.78rem;font-weight:700;color:#1a1a2e;margin-bottom:8px;">🔴 未解消ペナルティ一覧</div>
+    <div id="unresolvedList" style="display:flex;flex-direction:column;gap:5px;">
+      <div style="color:#bbb;font-size:0.75rem;text-align:center;padding:16px;">未解消のペナルティはありません</div>
+    </div>
+  </div>
+</div>
+
+
+<table class="main-table" id="mainTable" style="display:none;">
+  <colgroup>
+    <col class="mcol1"><col class="mcol2"><col class="mcol3"><col class="mcol4"><col class="mcol5"><col class="mcol6"><col class="mcol7">
+  </colgroup>
+  <thead>
+    <tr>
+      <th></th>
+      <th style="text-align:left;padding-left:2px;">名前</th>
+      <th>累計P</th>
+      <th>迎賓館P</th>
+      <th>未解消P</th>
+      <th class="admin-only">追加P</th>
+      <th class="admin-only"></th>
+    </tr>
+  </thead>
+  <tbody id="tbody"></tbody>
+</table>
+
+<div class="bottom-bar admin-only">
+  <button class="add-member-btn" onclick="openModal()">＋ メンバー追加</button>
+  <button class="export-btn" onclick="exportCSV()">CSV出力</button>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h2>メンバーを追加</h2>
+    <input type="text" id="newName" placeholder="名前を入力" onkeydown="if(event.key==='Enter')addMember()">
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeModal()">キャンセル</button>
+      <button class="modal-ok" onclick="addMember()">追加</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="reasonModal">
+  <div class="modal">
+    <h2>ペナルティの理由</h2>
+    <input type="text" id="reasonInput" placeholder="例：遅刻、忘れ物など（任意）" onkeydown="if(event.key==='Enter')confirmAdd()">
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="cancelAdd()">キャンセル</button>
+      <button class="modal-ok" onclick="confirmAdd()">追加する</button>
+    </div>
+  </div>
+</div>
+
+<div class="saving-indicator" id="savingIndicator">保存中...</div>
+
+<!-- Firebase SDK -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCqpuxmqv9qTo0EpFIXW1lLKE6OM1Iszlc",
+  authDomain: "pena-13052.firebaseapp.com",
+  databaseURL: "https://pena-13052-default-rtdb.firebaseio.com",
+  projectId: "pena-13052",
+  storageBucket: "pena-13052.firebasestorage.app",
+  messagingSenderId: "558275019778",
+  appId: "1:558275019778:web:fc1a65bcc2e02603e5531b"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+var ADMIN_PASSWORD = 'pena1234';
+var isViewMode = true;
+var currentGen = 'unresolved';
+var undoStack = [];
+var MAX_UNDO = 20;
+var isSaving = false;
+
+var defaultMembers = [
+  { name: '尾野',   total: 1,  geibinkan: 0, unresolved: 1, male: true,  gen: '65', open: false, penalties: [{amount:1, date:'2026-05-12', resolved:false}] },
+  { name: '柴田',   total: 5,  geibinkan: 1, unresolved: 3, male: true,  gen: '65', open: false, penalties: [{amount:1, date:'2026-05-12', resolved:false},{amount:2, date:'2026-05-16', resolved:false}] },
+  { name: '中原',   total: 0,  geibinkan: 0, unresolved: 0, male: true,  gen: '65', open: false, penalties: [] },
+  { name: 'ラリー', total: 1,  geibinkan: 0, unresolved: 1, male: true,  gen: '65', open: false, penalties: [{amount:1, date:'2026-05-19', resolved:false}] },
+  { name: '船木',   total: 2,  geibinkan: 0, unresolved: 0, male: false, gen: '65', open: false, penalties: [] },
+  { name: '佐藤',   total: 0,  geibinkan: 0, unresolved: 0, male: false, gen: '65', open: false, penalties: [] },
+  { name: '宮内',   total: 0,  geibinkan: 0, unresolved: 0, male: false, gen: '65', open: false, penalties: [] },
+  { name: '入山',   total: 0,  geibinkan: 0, unresolved: 0, male: false, gen: '65', open: false, penalties: [] },
+  { name: '青山',   total: 1,  geibinkan: 0, unresolved: 1, male: false, gen: '65', open: false, penalties: [{amount:1, date:'2026-05-19', resolved:false}] },
+  { name: '市川',   total: 4,  geibinkan: 0, unresolved: 0, male: false, gen: '65', open: false, penalties: [] },
+  { name: '山本',   total: 0,  geibinkan: 0, unresolved: 0, male: false, gen: '65', open: false, penalties: [] },
+  { name: '上田',   total: 0,  geibinkan: 0, unresolved: 0, male: false, gen: '65', open: false, penalties: [] },
+  { name: '塚本',   total: 0,  geibinkan: 0, unresolved: 0, male: true,  gen: '64', open: false, penalties: [] },
+  { name: '森田',   total: 0,  geibinkan: 0, unresolved: 0, male: true,  gen: '64', open: false, penalties: [] },
+  { name: '小野',   total: 0,  geibinkan: 0, unresolved: 0, male: true,  gen: '64', open: false, penalties: [] },
+  { name: '松本',   total: 0,  geibinkan: 0, unresolved: 0, male: true,  gen: '64', open: false, penalties: [] },
+  { name: '永井',   total: 2,  geibinkan: 1, unresolved: 0, male: true,  gen: '64', open: false, penalties: [] },
+  { name: '笹岡',   total: 0,  geibinkan: 0, unresolved: 0, male: true,  gen: '64', open: false, penalties: [] },
+  { name: '谷野',   total: 0,  geibinkan: 0, unresolved: 0, male: true,  gen: '64', open: false, penalties: [] },
+  { name: '大野',   total: 0,  geibinkan: 0, unresolved: 0, male: false, gen: '64', open: false, penalties: [] },
+  { name: '郷司',   total: 2,  geibinkan: 2, unresolved: 0, male: false, gen: '64', open: false, penalties: [] },
+  { name: '秋山',   total: 0,  geibinkan: 0, unresolved: 0, male: false, gen: '64', open: false, penalties: [] },
+  { name: '髙津',   total: 0,  geibinkan: 0, unresolved: 0, male: false, gen: '64', open: false, penalties: [] },
+  { name: '寺嶋',   total: 0,  geibinkan: 0, unresolved: 0, male: false, gen: '64', open: false, penalties: [] },
+  { name: '中村',   total: 2,  geibinkan: 0, unresolved: 0, male: false, gen: '64', open: false, penalties: [] },
+  { name: '青山',     total: 0, geibinkan: 0, unresolved: 0, male: true,  gen: '66', open: false, penalties: [] },
+  { name: '高橋',     total: 2, geibinkan: 0, unresolved: 0, male: true,  gen: '66', open: false, penalties: [{amount:2, date:'', resolved:true}] },
+  { name: '小室',     total: 0, geibinkan: 0, unresolved: 0, male: true,  gen: '66', open: false, penalties: [] },
+  { name: '山﨑',     total: 2, geibinkan: 0, unresolved: 0, male: true,  gen: '66', open: false, penalties: [{amount:2, date:'', resolved:true}] },
+  { name: '加藤',     total: 0, geibinkan: 0, unresolved: 0, male: true,  gen: '66', open: false, penalties: [] },
+  { name: '臼井',     total: 2, geibinkan: 0, unresolved: 0, male: true,  gen: '66', open: false, penalties: [{amount:2, date:'', resolved:true}] },
+  { name: '神山',     total: 2, geibinkan: 0, unresolved: 0, male: true,  gen: '66', open: false, penalties: [{amount:2, date:'', resolved:true}] },
+  { name: '曽貝',     total: 0, geibinkan: 0, unresolved: 0, male: true,  gen: '66', open: false, penalties: [] },
+  { name: '櫻井',     total: 2, geibinkan: 0, unresolved: 2, male: true,  gen: '66', open: false, penalties: [{amount:2, date:'', resolved:false}] },
+  { name: '平田',     total: 2, geibinkan: 0, unresolved: 0, male: true,  gen: '66', open: false, penalties: [{amount:2, date:'', resolved:true}] },
+  { name: '石橋',     total: 0, geibinkan: 0, unresolved: 0, male: true,  gen: '66', open: false, penalties: [] },
+  { name: '山瀬',     total: 2, geibinkan: 0, unresolved: 2, male: true,  gen: '66', open: false, penalties: [{amount:2, date:'', resolved:false}] },
+  { name: '林',       total: 0, geibinkan: 0, unresolved: 0, male: false, gen: '66', open: false, penalties: [] },
+  { name: '勝野',     total: 0, geibinkan: 0, unresolved: 0, male: false, gen: '66', open: false, penalties: [] },
+  { name: '中曽根',   total: 0, geibinkan: 0, unresolved: 0, male: false, gen: '66', open: false, penalties: [] },
+  { name: '谷口',     total: 0, geibinkan: 0, unresolved: 0, male: false, gen: '66', open: false, penalties: [] },
+  { name: '清水',     total: 0, geibinkan: 0, unresolved: 0, male: false, gen: '66', open: false, penalties: [] },
+  { name: '内海',     total: 0, geibinkan: 0, unresolved: 0, male: false, gen: '66', open: false, penalties: [] },
+  { name: '成實',     total: 0, geibinkan: 0, unresolved: 0, male: false, gen: '66', open: false, penalties: [] },
+  { name: '徳山',     total: 0, geibinkan: 0, unresolved: 0, male: false, gen: '66', open: false, penalties: [] },
+  { name: '小宮山',   total: 0, geibinkan: 0, unresolved: 0, male: false, gen: '66', open: false, penalties: [] },
+  { name: '岸本',     total: 0, geibinkan: 0, unresolved: 0, male: false, gen: '66', open: false, penalties: [] },
+  { name: 'イーソヨン', total: 0, geibinkan: 0, unresolved: 0, male: false, gen: '66', open: false, penalties: [] },
+  { name: '山田',     total: 0, geibinkan: 0, unresolved: 0, male: false, gen: '66', open: false, penalties: [] },
+  { name: '島下',     total: 0, geibinkan: 0, unresolved: 0, male: false, gen: '66', open: false, penalties: [] },
+  { name: '南雲',     total: 0, geibinkan: 0, unresolved: 0, male: false, gen: '66', open: false, penalties: [] },
+  { name: '永井',     total: 0, geibinkan: 0, unresolved: 0, male: false, gen: '66', open: false, penalties: [] },
+  { name: '逸見',     total: 0, geibinkan: 0, unresolved: 0, male: false, gen: '66', open: false, penalties: [] },
+  { name: '多田',     total: 0, geibinkan: 0, unresolved: 0, male: false, gen: '66', open: false, penalties: [] },
+  { name: '岩﨑',     total: 0, geibinkan: 0, unresolved: 0, male: false, gen: '66', open: false, penalties: [] },
+  { name: '原',       total: 0, geibinkan: 0, unresolved: 0, male: false, gen: '66', open: false, penalties: [] },
+];
+
+var members = JSON.parse(JSON.stringify(defaultMembers));
+
+// Firebase リアルタイム同期
+var dbRef = ref(db, 'penaltyData');
+var noticesRef = ref(db, 'notices');
+var notices = [];
+
+onValue(noticesRef, function(snapshot) {
+  var data = snapshot.val();
+  if (data) {
+    notices = Array.isArray(data) ? data : Object.values(data);
+    notices.sort(function(a,b){ return b.ts - a.ts; });
+  } else {
+    notices = [];
+  }
+  if (currentGen === 'notice') renderNotices();
+});
+onValue(dbRef, function(snapshot) {
+  var data = snapshot.val();
+  if (data) {
+    var parsed = Array.isArray(data) ? data : Object.values(data);
+    // openフラグはローカルで管理
+    var openMap = {};
+    for (var i = 0; i < members.length; i++) openMap[members[i].name] = members[i].open;
+    members = parsed.map(function(m) {
+      m.open = openMap[m.name] || false;
+      m.penalties = m.penalties || [];
+      return m;
+    });
+  } else {
+    // 初回：デフォルトデータをFirebaseに保存
+    saveData();
+  }
+  document.getElementById('loading').style.display = 'none';
+  checkOverdue();
+  window.switchTab('notice');
+});
+
+function renderHistory() {
+  var list = document.getElementById('historyList');
+  if (!list) return;
+
+  // 解消済ペナルティを全員分集める
+  var items = [];
+  for (var i = 0; i < members.length; i++) {
+    var m = members[i];
+    for (var j = 0; j < m.penalties.length; j++) {
+      var p = m.penalties[j];
+      if (p.resolved) {
+        items.push({ member: m, penalty: p });
+      }
+    }
+  }
+
+  if (items.length === 0) {
+    list.innerHTML = '<div style="color:#bbb;font-size:0.75rem;text-align:center;padding:16px;">解消済のペナルティはありません</div>';
+    return;
+  }
+
+  // 発生日の新しい順にソート
+  items.sort(function(a, b) {
+    var da = a.penalty.date || '';
+    var db = b.penalty.date || '';
+    return db.localeCompare(da);
+  });
+
+  // 週ごとに区切り
+  function getWeekStart(dateStr) {
+    if (!dateStr) return null;
+    var parts = dateStr.split('-');
+    var d = new Date(parseInt(parts[0]), parseInt(parts[1])-1, parseInt(parts[2]));
+    var day = d.getDay();
+    var diff = day === 0 ? -6 : 1 - day;
+    var mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() + diff);
+    return mon.getFullYear() + '/' + String(mon.getMonth()+1).padStart(2,'0') + '/' + String(mon.getDate()).padStart(2,'0');
+  }
+  function getWeekEnd(dateStr) {
+    if (!dateStr) return null;
+    var parts = dateStr.split('-');
+    var d = new Date(parseInt(parts[0]), parseInt(parts[1])-1, parseInt(parts[2]));
+    var day = d.getDay();
+    var diff = day === 0 ? 0 : 7 - day;
+    var sun = new Date(d.getFullYear(), d.getMonth(), d.getDate() + diff);
+    return sun.getFullYear() + '/' + String(sun.getMonth()+1).padStart(2,'0') + '/' + String(sun.getDate()).padStart(2,'0');
+  }
+
+  var html = '';
+  var lastWeek = null;
+  for (var idx = 0; idx < items.length; idx++) {
+    var m = items[idx].member;
+    var p = items[idx].penalty;
+    var nameColor = m.male ? '#2980b9' : '#e74c3c';
+    var weekKey = p.date ? getWeekStart(p.date) : null;
+    if (weekKey && weekKey !== lastWeek) {
+      var weekEnd = getWeekEnd(p.date);
+      html += '<div style="display:flex;align-items:center;gap:8px;margin:10px 0 6px;">' +
+        '<div style="flex:1;height:1px;background:#e0e3ea;"></div>' +
+        '<span style="font-size:0.65rem;color:#aaa;white-space:nowrap;">' + weekKey + ' 〜 ' + weekEnd + '</span>' +
+        '<div style="flex:1;height:1px;background:#e0e3ea;"></div>' +
+        '</div>';
+      lastWeek = weekKey;
+    }
+    html += '<div style="background:#eafaf1;border-radius:8px;padding:7px 12px;font-size:0.78rem;border-left:3px solid #27ae60;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+      '<span style="color:#888;font-size:0.68rem;">' + (p.date ? p.date.replace(/-/g,'/') : '日付なし') + '</span>' +
+      '<span style="font-weight:700;color:' + nameColor + ';cursor:pointer;text-decoration:underline;" onclick="jumpToMember(\'' + m.name + '\',\'' + m.gen + '\')">' + m.name + '</span>' +
+      '<span style="color:#888;font-size:0.68rem;">（' + m.gen + '期）</span>' +
+      '<span style="font-weight:700;color:#27ae60;">+' + p.amount + 'P 解消</span>' +
+      (p.reason ? '<span style="color:#888;font-size:0.68rem;">' + p.reason + '</span>' : '') +
+      '</div>';
+  }
+  list.innerHTML = html;
+}
+
+function checkOverdue() {
+  var today = new Date();
+  today.setHours(0, 0, 0, 0);
+  var changed = false;
+
+  for (var i = 0; i < members.length; i++) {
+    var m = members[i];
+    var newPenalties = [];
+    for (var j = 0; j < m.penalties.length; j++) {
+      var p = m.penalties[j];
+      // 期限切れ・未解消・まだ遅延ペナが課されていない
+      if (!p.resolved && p.date && !p.overdueCharged) {
+        var parts = p.date.split('-');
+        var deadline = new Date(parseInt(parts[0]), parseInt(parts[1])-1, parseInt(parts[2]) + 14);
+        if (deadline < today) {
+          // 遅延フラグを立てる
+          p.overdueCharged = true;
+          // 新しいペナルティを追加
+          var now = new Date();
+          var newDateStr = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0');
+          newPenalties.push({ amount: 1, date: newDateStr, resolved: false, reason: '解消遅れ（' + p.date + '分）', overdueCharged: false });
+          m.total += 1;
+          m.unresolved += 1;
+          // 迎賓館P自動加算
+          if (Math.floor(m.total / 5) > Math.floor((m.total - 1) / 5)) m.geibinkan += 1;
+          addNotice(m, 1, '解消遅れ（' + p.date + '分）');
+          changed = true;
+        }
+      }
+    }
+    for (var k = 0; k < newPenalties.length; k++) {
+      m.penalties.push(newPenalties[k]);
+    }
+  }
+  if (changed) saveData();
+}
+
+function stripYear(dateStr) {
+  if (!dateStr) return '';
+  // "2026/06/17" → "06/17", "06/17" はそのまま
+  var parts = dateStr.split('/');
+  if (parts.length === 3) return parts[1] + '/' + parts[2];
+  return dateStr;
+}
+
+var showAllNotices = false;
+
+function renderNotices() {
+  var list = document.getElementById('noticeList');
+  if (!list) return;
+  if (notices.length === 0) {
+    list.innerHTML = '<div style="color:#bbb;font-size:0.75rem;text-align:center;padding:16px;">通知はまだありません</div>';
+    return;
+  }
+
+  // 表示対象を絞る：直近1週間 or 全件
+  var displayNotices = notices;
+  var hiddenCount = 0;
+  if (!showAllNotices) {
+    var now = Date.now();
+    var oneWeekMs = 7 * 24 * 60 * 60 * 1000;
+    displayNotices = notices.filter(function(n) { return n.ts && (now - n.ts) <= oneWeekMs; });
+    hiddenCount = notices.length - displayNotices.length;
+  }
+
+  // 週の開始日（月曜日）を取得
+  function getWeekStart(ts) {
+    var d = new Date(ts);
+    var day = d.getDay(); // 0=日,1=月,2=火,3=水,4=木,5=金,6=土
+    // 木曜(4)始まりにするための差分計算
+    var diff = (day - 4 + 7) % 7;
+    var thu = new Date(d.getFullYear(), d.getMonth(), d.getDate() - diff);
+    return thu.getFullYear() + '/' + String(thu.getMonth()+1).padStart(2,'0') + '/' + String(thu.getDate()).padStart(2,'0');
+  }
+
+  function getWeekEnd(ts) {
+    var d = new Date(ts);
+    var day = d.getDay();
+    var diff = (day - 4 + 7) % 7;
+    var thu = new Date(d.getFullYear(), d.getMonth(), d.getDate() - diff);
+    var wed = new Date(thu.getFullYear(), thu.getMonth(), thu.getDate() + 6);
+    return wed.getFullYear() + '/' + String(wed.getMonth()+1).padStart(2,'0') + '/' + String(wed.getDate()).padStart(2,'0');
+  }
+
+  var html = '';
+  if (displayNotices.length === 0) {
+    html += '<div style="color:#bbb;font-size:0.75rem;text-align:center;padding:16px;">直近1週間の通知はありません</div>';
+  }
+  var lastWeek = null;
+  for (var idx = 0; idx < displayNotices.length; idx++) {
+    var n = displayNotices[idx];
+    var realIdx = notices.indexOf(n);
+    var weekKey = n.ts ? getWeekStart(n.ts) : null;
+    if (weekKey && weekKey !== lastWeek) {
+      var weekEnd = getWeekEnd(n.ts);
+      html += '<div style="display:flex;align-items:center;gap:8px;margin:10px 0 6px;">' +
+        '<div style="flex:1;height:1px;background:#e0e3ea;"></div>' +
+        '<span style="font-size:0.65rem;color:#aaa;white-space:nowrap;">' + weekKey + ' 〜 ' + weekEnd + '</span>' +
+        '<div style="flex:1;height:1px;background:#e0e3ea;"></div>' +
+        '</div>';
+      lastWeek = weekKey;
+    }
+    html += '<div style="background:#f8f9fb;border-radius:8px;padding:8px 10px;font-size:0.72rem;display:flex;justify-content:space-between;align-items:center;gap:6px;overflow:hidden;">' +
+      '<div style="display:grid;grid-template-columns:78px 60px 36px 1fr;align-items:center;gap:6px;flex:1;min-width:0;overflow:hidden;">' +
+      '<span style="color:#555;font-size:0.8rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + stripYear(n.dateStr) + '</span>' +
+      '<span style="font-weight:700;color:' + (n.male ? '#2980b9' : '#e74c3c') + ';cursor:pointer;text-decoration:underline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" onclick="jumpToMember(\'' + n.name + '\',\'' + n.gen + '\')">' + n.name + '</span>' +
+      '<span style="font-weight:700;color:#e74c3c;white-space:nowrap;">+' + n.amount + 'P</span>' +
+      '<span style="color:#888;font-size:0.65rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (n.reason || '') + '</span>' +
+      '</div>' +
+      (isViewMode ? '' : '<button class="del-btn" onclick="deleteNotice(' + realIdx + ')" title="削除" style="flex-shrink:0;">×</button>') +
+      '</div>';
+  }
+
+  // すべて見る／直近のみ に戻すボタン
+  if (!showAllNotices && hiddenCount > 0) {
+    html += '<button onclick="toggleShowAllNotices()" style="margin-top:8px;background:#ecf0f1;color:#555;border:none;border-radius:7px;padding:6px 14px;font-size:0.75rem;cursor:pointer;font-weight:600;width:100%;">すべて見る（他' + hiddenCount + '件）</button>';
+  } else if (showAllNotices && notices.length > 0) {
+    html += '<button onclick="toggleShowAllNotices()" style="margin-top:8px;background:#ecf0f1;color:#555;border:none;border-radius:7px;padding:6px 14px;font-size:0.75rem;cursor:pointer;font-weight:600;width:100%;">直近1週間のみ表示</button>';
+  }
+
+  list.innerHTML = html;
+}
+
+window.toggleShowAllNotices = function() {
+  showAllNotices = !showAllNotices;
+  renderNotices();
+}
+
+window.deleteNotice = function(idx) {
+  if (!confirm('この通知を削除しますか？')) return;
+  notices.splice(idx, 1);
+  set(noticesRef, notices);
+  renderNotices();
+}
+
+function renderUnresolved() {
+  var list = document.getElementById('unresolvedList');
+  if (!list) return;
+
+  // 未解消のペナルティを全員分集める
+  var items = [];
+  for (var i = 0; i < members.length; i++) {
+    var m = members[i];
+    for (var j = 0; j < m.penalties.length; j++) {
+      var p = m.penalties[j];
+      if (!p.resolved) {
+        var dl = deadlineInfo(p.date);
+        items.push({ member: m, penalty: p, dl: dl, sortKey: p.date ? dl.diff : 99999 });
+      }
+    }
+  }
+
+  if (items.length === 0) {
+    list.innerHTML = '<div style="color:#bbb;font-size:0.75rem;text-align:center;padding:16px;">未解消のペナルティはありません🎉</div>';
+    return;
+  }
+
+  // 解消期限が近い順にソート（日付なしは末尾）
+  items.sort(function(a, b) { return a.sortKey - b.sortKey; });
+
+  list.innerHTML = items.map(function(item) {
+    var m = item.member;
+    var p = item.penalty;
+    var dl = item.dl;
+    var nameColor = m.male ? '#2980b9' : '#e74c3c';
+    var borderColor = dl.diff !== undefined && dl.diff < 0 ? '#e74c3c' : dl.diff <= 3 ? '#e74c3c' : dl.diff <= 7 ? '#e67e22' : '#27ae60';
+    var diffText = p.date ? (dl.diff < 0 ? '期限切れ' : '残り' + dl.diff + '日') : '期限未設定';
+    return '<div style="background:#f8f9fb;border-radius:8px;padding:7px 10px;font-size:0.72rem;display:grid;grid-template-columns:80px 36px 1fr 70px 75px;align-items:center;gap:6px;white-space:nowrap;overflow-x:auto;">' +
+      '<span style="font-weight:700;color:' + nameColor + ';cursor:pointer;text-decoration:underline;overflow:hidden;text-overflow:ellipsis;" onclick="jumpToMember(\'' + m.name + '\',\'' + m.gen + '\')">' + m.name + '</span>' +
+      '<span style="font-weight:700;color:#e74c3c;">+' + p.amount + 'P</span>' +
+      '<span style="color:#888;font-size:0.65rem;overflow:hidden;text-overflow:ellipsis;">' + (p.reason || '') + '</span>' +
+      '<span style="font-weight:700;color:' + borderColor + ';font-size:0.68rem;text-align:right;">' + diffText + '</span>' +
+      '<span style="color:#aaa;font-size:0.62rem;text-align:right;">' + (dl.text !== '—' ? dl.text : '') + '</span>' +
+      '</div>';
+  }).join('');
+}
+
+window.jumpToMember = function(name, gen) {
+  // 該当期のタブに切り替え
+  window.switchTab(gen);
+  // 該当メンバーのインデックスを探す
+  var targetIndex = -1;
+  for (var i = 0; i < members.length; i++) {
+    if (members[i].name === name && members[i].gen === gen) {
+      targetIndex = i;
+      break;
+    }
+  }
+  if (targetIndex === -1) return;
+  // 履歴を開く
+  setTimeout(function() {
+    if (!members[targetIndex].open) window.toggleOpen(targetIndex);
+    setTimeout(function() {
+      var row = document.getElementById('row-' + targetIndex);
+      if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 300);
+  }, 100);
+}
+
+function addNotice(member, amount, reason) {
+  var now = new Date();
+  var dateStr = String(now.getMonth()+1).padStart(2,'0') + '/' + String(now.getDate()).padStart(2,'0');
+  var notice = { name: member.name, gen: member.gen, male: member.male, amount: amount, dateStr: dateStr, ts: now.getTime(), reason: reason || '' };
+  notices.unshift(notice);
+  set(noticesRef, notices);
+}
+
+function saveData() {
+  isSaving = true;
+  document.getElementById('savingIndicator').style.display = 'block';
+  var saveMembers = members.map(function(m) {
+    var copy = Object.assign({}, m);
+    copy.open = false;
+    return copy;
+  });
+  set(dbRef, saveMembers).then(function() {
+    isSaving = false;
+    document.getElementById('savingIndicator').style.display = 'none';
+  });
+}
+
+function pushUndo() {
+  undoStack.push(JSON.stringify(members));
+  if (undoStack.length > MAX_UNDO) undoStack.shift();
+}
+
+function undoAction() {
+  if (undoStack.length === 0) { alert('これ以上戻れません'); return; }
+  members = JSON.parse(undoStack.pop());
+  saveData();
+  render();
+}
+
+window.tryUnlock = function() {
+  var pw = document.getElementById('pwInput').value;
+  if (pw === ADMIN_PASSWORD) {
+    isViewMode = false;
+    document.body.classList.remove('view-mode');
+    document.getElementById('pwInput').value = '';
+    document.getElementById('pwInput').style.borderColor = '#27ae60';
+    document.getElementById('lockBtn').style.display = 'inline-block';
+    document.getElementById('undoBtn').style.display = 'inline-block';
+    if (currentGen === 'notice') renderNotices();
+    else if (currentGen === 'unresolved') renderUnresolved();
+    else render();
+  } else {
+    document.getElementById('pwInput').style.borderColor = '#e74c3c';
+    document.getElementById('pwInput').value = '';
+    document.getElementById('pwInput').placeholder = 'パスワードが違います';
+    setTimeout(function() {
+      document.getElementById('pwInput').style.borderColor = '#ddd';
+      document.getElementById('pwInput').placeholder = '管理者パスワード';
+    }, 1500);
+  }
+}
+
+window.lockMode = function() {
+  isViewMode = true;
+  document.body.classList.add('view-mode');
+  document.getElementById('lockBtn').style.display = 'none';
+  document.getElementById('undoBtn').style.display = 'none';
+  document.getElementById('pwInput').style.borderColor = '#ddd';
+  if (currentGen === 'notice') renderNotices();
+  else if (currentGen === 'unresolved') renderUnresolved();
+  else render();
+}
+
+window.switchTab = function(gen) {
+  currentGen = gen;
+  document.getElementById('tab-notice').className = 'tab-btn' + (gen === 'notice' ? ' active' : '');
+  document.getElementById('tab-unresolved').className = 'tab-btn' + (gen === 'unresolved' ? ' active' : '');
+  document.getElementById('tab-64').className = 'tab-btn' + (gen === '64' ? ' active' : '');
+  document.getElementById('tab-65').className = 'tab-btn' + (gen === '65' ? ' active' : '');
+  document.getElementById('tab-66').className = 'tab-btn' + (gen === '66' ? ' active' : '');
+  // 全パネル非表示
+  document.getElementById('mainTable').style.display = 'none';
+  document.getElementById('notice-panel').style.display = 'none';
+  document.getElementById('unresolved-panel').style.display = 'none';
+  document.querySelector('.bottom-bar') && (document.querySelector('.bottom-bar').style.display = 'none');
+  if (gen === 'notice') {
+    document.getElementById('notice-panel').style.display = 'flex';
+    renderNotices();
+  } else if (gen === 'unresolved') {
+    document.getElementById('unresolved-panel').style.display = 'flex';
+    renderUnresolved();
+  } else {
+    document.getElementById('mainTable').style.display = '';
+    document.querySelector('.bottom-bar') && (document.querySelector('.bottom-bar').style.display = '');
+    render();
+  }
+}
+
+function deadlineInfo(dateStr) {
+  if (!dateStr) return { text: '—', color: '#aaa' };
+  var parts = dateStr.split('-');
+  var y = parseInt(parts[0]), mo = parseInt(parts[1])-1, day = parseInt(parts[2]);
+  var d = new Date(y, mo, day + 14);
+  var text = d.getFullYear() + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + String(d.getDate()).padStart(2,'0');
+  var now = new Date();
+  var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var diff = Math.round((d - today) / 86400000);
+  var color = diff < 0 ? '#e74c3c' : diff <= 3 ? '#e74c3c' : diff <= 7 ? '#e67e22' : '#27ae60';
+  return { text: text, color: color, diff: diff };
+}
+
+function statusBadge(p) {
+  if (p.resolved) return '<span class="status-badge status-resolved">解消済</span>';
+  var dl = deadlineInfo(p.date);
+  if (dl.diff !== undefined && dl.diff < 0) return '<span class="status-badge status-overdue">期限切れ</span>';
+  return '<span class="status-badge status-open">未解消</span>';
+}
+
+function render() {
+  var tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+  for (var i = 0; i < members.length; i++) {
+    var m = members[i];
+    if (m.gen !== currentGen) continue;
+    var nameColor = m.male ? '#2980b9' : '#e74c3c';
+    var totalClass = 'total-cell' + (m.total === 0 ? ' zero' : '');
+    var gClass = 'geibinkan-cell' + (m.geibinkan === 0 ? ' zero' : '');
+    var urClass = 'total-cell' + (m.unresolved === 0 ? ' zero' : '');
+    var hasPenalties = m.penalties.length > 0;
+    var hasUnresolved = m.unresolved > 0;
+    var arrow = m.open ? '▲' : '▼';
+    var toggleClass = 'toggle-btn' + (hasUnresolved ? ' has-unresolved' : '');
+    var count = m.penalties.length;
+    var tr = document.createElement('tr');
+    tr.className = 'member-row';
+    tr.id = 'row-' + i;
+    tr.innerHTML =
+      '<td>' + (hasPenalties ? '<button class="' + toggleClass + '" onclick="toggleOpen(' + i + ')">' + arrow + count + '</button>' : '<span style="color:#ccc;font-size:0.65rem">－</span>') + '</td>' +
+      '<td class="name-cell" style="color:' + nameColor + '">' + m.name + '</td>' +
+      '<td class="' + totalClass + '" id="total-' + i + '">' + (m.total === 0 ? '-' : m.total) + '</td>' +
+      '<td class="' + gClass + '" id="gcell-' + i + '"><div class="geibinkan-wrap">' + (m.total === 0 ? '<input type="text" value="-" readonly style="width:36px;padding:2px;border:1.5px solid transparent;border-radius:5px;font-size:0.78rem;font-weight:700;text-align:center;color:#aaa;background:transparent;outline:none;">' : '<input type="number" id="geibinkan-' + i + '" min="0" value="' + m.geibinkan + '" onchange="updateGeibinkan(' + i + ',this.value)">') + '</div></td>' +
+      '<td class="' + urClass + '" id="unresolved-' + i + '">' + (m.total === 0 ? '-' : m.unresolved) + '</td>' +
+      '<td class="input-cell admin-only"><input type="number" class="inp-p" id="inp-' + i + '" min="1" placeholder="0" oninput="livePreview(' + i + ')" onkeydown="if(event.key==\'Enter\'){doAdd(' + i + ');}"></td>' +
+      '<td class="admin-only" style="white-space:normal;"><div style="display:flex;flex-direction:column;gap:2px;align-items:center;"><button class="add-btn" onclick="doAdd(' + i + ')" style="width:100%;">追加</button><div style="display:flex;gap:2px;">' + (m.total > 0 ? '<button class="resolve-btn" onclick="resolveAll(' + i + ')">全解消</button>' : '') + '<button class="del-btn" onclick="deleteMember(' + i + ')" title="メンバー削除">×</button></div></div></td>';
+    tbody.appendChild(tr);
+    var dr = document.createElement('tr');
+    dr.className = 'detail-row';
+    dr.id = 'detail-' + i;
+    var innerClass = 'detail-inner' + (m.open ? ' open' : '');
+    var innerStyle = m.open ? ' style="max-height:2000px"' : '';
+    dr.innerHTML = '<td colspan="7" style="padding:0;width:100%;"><div class="' + innerClass + '"' + innerStyle + '>' + buildDetail(i) + '</div></td>';
+    tbody.appendChild(dr);
+  }
+}
+
+function buildDetail(i) {
+  var m = members[i];
+  var rows = '';
+  for (var j = 0; j < m.penalties.length; j++) {
+    var p = m.penalties[j];
+    var dl = deadlineInfo(p.date);
+    rows +=
+      '<tr>' +
+      '<td>' + (j+1) + '</td>' +
+      '<td style="font-weight:700;color:#e74c3c" title="' + (p.reason || '') + '">+' + p.amount + 'P' + (p.reason ? '<span style="font-size:0.5rem;color:#888;">📝</span>' : '') + '</td>' +
+      '<td><input type="date" class="date-input" value="' + p.date + '" ' + (isViewMode ? 'readonly style="pointer-events:none;border-color:transparent;background:transparent"' : 'onchange="updatePenaltyDate(' + i + ',' + j + ',this.value)"') + '></td>' +
+      '<td style="font-weight:700;color:' + dl.color + ';font-size:0.68rem">' + (p.resolved ? '—' : (dl.diff === undefined ? '—' : (dl.diff < 0 ? '期限切れ' : dl.diff + '日'))) + '</td>' +
+      '<td style="font-weight:700;color:' + dl.color + '">' + dl.text + '</td>' +
+      '<td>' + statusBadge(p) + '</td>' +
+      '<td class="admin-only" style="overflow:hidden;">' +
+        '<div style="display:flex;flex-direction:column;gap:1px;align-items:center;">' +
+        (p.resolved ? '' : '<div style="display:flex;gap:1px;align-items:center;"><input type="number" id="resolveAmt-' + i + '-' + j + '" min="1" max="' + p.amount + '" value="' + p.amount + '" style="width:20px;padding:1px;border:1.2px solid #ddd;border-radius:4px;font-size:0.5rem;text-align:center;" onkeydown="if(event.key===\'Enter\'){resolvePartial(' + i + ',' + j + ');}"><button class="resolve-btn" onclick="resolvePartial(' + i + ',' + j + ')" style="padding:1px 2px;font-size:0.46rem;margin:0;">解消</button></div>') +
+        '<button class="del-btn" onclick="deletePenalty(' + i + ',' + j + ')" title="削除" style="padding:0 2px;font-size:0.58rem;">×</button>' +
+        '</div>' +
+      '</td>' +
+      '</tr>';
+  }
+  if (m.penalties.length === 0) {
+    rows = '<tr><td colspan="7" style="color:#bbb;font-size:0.8rem;padding:8px">ペナルティ記録なし</td></tr>';
+  }
+  return '<table style="table-layout:fixed;width:100%;border-collapse:collapse;">' +
+    '<colgroup><col class="dcol1"><col class="dcol2"><col class="dcol3"><col class="dcol4"><col class="dcol5"><col class="dcol6"><col class="dcol7"></colgroup>' +
+    '<thead><tr><th>#</th><th>P数</th><th>発生日</th><th>残り日数</th><th>解消期限</th><th>状態</th><th class="admin-only"></th></tr></thead>' +
+    '<tbody>' + rows + '</tbody>' +
+    '</table>';
+}
+
+function collapseDetail(k) {
+  var dd = document.getElementById('detail-' + k);
+  if (!dd) return;
+  var inner = dd.querySelector('.detail-inner');
+  var tr = document.getElementById('row-' + k);
+  inner.style.maxHeight = inner.scrollHeight + 'px';
+  void inner.offsetHeight;
+  inner.style.maxHeight = '0px';
+  inner.classList.remove('open');
+  if (tr) { var tb = tr.querySelector('.toggle-btn'); if(tb){ tb.textContent = '▼' + members[k].penalties.length; } }
+}
+
+function expandDetail(i) {
+  var dr = document.getElementById('detail-' + i);
+  if (!dr) return;
+  var inner = dr.querySelector('.detail-inner');
+  var tr = document.getElementById('row-' + i);
+  inner.innerHTML = buildDetail(i);
+  inner.classList.add('open');
+  var target = inner.scrollHeight;
+  inner.style.maxHeight = '0px';
+  void inner.offsetHeight;
+  inner.style.maxHeight = target + 'px';
+  if (tr) { var tb = tr.querySelector('.toggle-btn'); if(tb){ tb.textContent = '▲' + members[i].penalties.length; } }
+}
+
+window.toggleOpen = function(i) {
+  var wasOpen = members[i].open;
+  for (var k = 0; k < members.length; k++) {
+    if (k !== i && members[k].gen === currentGen && members[k].open) {
+      members[k].open = false;
+      collapseDetail(k);
+    }
+  }
+  if (!wasOpen) {
+    members[i].open = true;
+    expandDetail(i);
+  } else {
+    members[i].open = false;
+    collapseDetail(i);
+  }
+}
+
+window.updatePenaltyDate = function(i, j, val) {
+  members[i].penalties[j].date = val;
+  refreshDetail(i);
+  saveData();
+}
+
+window.resolveOne = function(i, j) {
+  pushUndo();
+  var p = members[i].penalties[j];
+  if (p.resolved || p.amount <= 0) return;
+  p.amount -= 1;
+  members[i].unresolved -= 1;
+  if (members[i].unresolved < 0) members[i].unresolved = 0;
+  if (p.amount === 0) p.resolved = true;
+  updateCells(i);
+  refreshDetail(i);
+  saveData();
+}
+
+window.resolvePartial = function(i, j) {
+  var p = members[i].penalties[j];
+  if (!p || p.resolved) return;
+  var input = document.getElementById('resolveAmt-' + i + '-' + j);
+  var val = parseInt(input && input.value);
+  if (!val || val <= 0) return;
+  if (val > p.amount) val = p.amount;
+  pushUndo();
+  p.amount -= val;
+  members[i].unresolved -= val;
+  if (members[i].unresolved < 0) members[i].unresolved = 0;
+  if (p.amount <= 0) { p.amount = 0; p.resolved = true; }
+  updateCells(i);
+  refreshDetail(i);
+  saveData();
+}
+
+window.resolvePenalty = function(i, j) {
+  pushUndo();
+  var p = members[i].penalties[j];
+  if (p.resolved) return;
+  p.resolved = true;
+  members[i].unresolved -= p.amount;
+  if (members[i].unresolved < 0) members[i].unresolved = 0;
+  updateCells(i);
+  refreshDetail(i);
+  saveData();
+}
+
+window.deletePenalty = function(i, j) {
+  pushUndo();
+  var p = members[i].penalties[j];
+  members[i].total -= p.amount;
+  if (!p.resolved) members[i].unresolved -= p.amount;
+  if (members[i].total < 0) members[i].total = 0;
+  if (members[i].unresolved < 0) members[i].unresolved = 0;
+  members[i].penalties.splice(j, 1);
+  updateCells(i);
+  refreshDetail(i);
+  saveData();
+  if (members[i].total === 0) render();
+}
+
+function refreshDetail(i) {
+  var dr = document.getElementById('detail-' + i);
+  if (!dr) return;
+  var inner = dr.querySelector('.detail-inner');
+  inner.innerHTML = buildDetail(i);
+  if (members[i].open) inner.style.maxHeight = inner.scrollHeight + 'px';
+}
+
+window.updateGeibinkan = function(i, val) {
+  pushUndo();
+  members[i].geibinkan = parseInt(val) || 0;
+  var td = document.getElementById('gcell-' + i);
+  td.className = 'geibinkan-cell' + (members[i].geibinkan === 0 ? ' zero' : '');
+  saveData();
+}
+
+window.livePreview = function(i) {
+  var val = parseInt(document.getElementById('inp-' + i).value) || 0;
+  var pt = members[i].total + val;
+  var pu = members[i].unresolved + val;
+  var prevM = Math.floor(members[i].total / 5);
+  var newM = Math.floor(pt / 5);
+  var gInput = document.getElementById('geibinkan-' + i);
+  if (gInput) {
+    if (newM > prevM) gInput.value = members[i].geibinkan + (newM - prevM);
+    else gInput.value = members[i].geibinkan;
+  }
+  var tc = document.getElementById('total-' + i);
+  tc.textContent = pt === 0 ? '-' : pt; tc.className = 'total-cell' + (pt === 0 ? ' zero' : '');
+  var uc = document.getElementById('unresolved-' + i);
+  uc.textContent = pt === 0 ? '-' : pu; uc.className = 'total-cell' + (pu === 0 ? ' zero' : '');
+}
+
+var pendingAddIndex = -1;
+var pendingAddVal = 0;
+
+window.doAdd = function(i) {
+  var inp = document.getElementById('inp-' + i);
+  var val = parseInt(inp.value);
+  if (!val || val <= 0) return;
+  pendingAddIndex = i;
+  pendingAddVal = val;
+  document.getElementById('reasonInput').value = '';
+  document.getElementById('reasonModal').classList.add('open');
+  setTimeout(function() { document.getElementById('reasonInput').focus(); }, 100);
+}
+
+window.confirmAdd = function() {
+  var reason = document.getElementById('reasonInput').value.trim();
+  document.getElementById('reasonModal').classList.remove('open');
+  var i = pendingAddIndex;
+  var val = pendingAddVal;
+  if (i < 0 || val <= 0) return;
+  pushUndo();
+  var prevM = Math.floor(members[i].total / 5);
+  members[i].total += val;
+  members[i].unresolved += val;
+  members[i].penalties.push({ amount: val, date: '', resolved: false, reason: reason });
+  var newM = Math.floor(members[i].total / 5);
+  if (newM > prevM) {
+    members[i].geibinkan += (newM - prevM);
+  }
+  if (!members[i].open) members[i].open = true;
+  addNotice(members[i], val, reason);
+  saveData();
+  pendingAddIndex = -1;
+  pendingAddVal = 0;
+  render();
+  var row2 = document.getElementById('row-' + i);
+  if (row2) { row2.classList.remove('flash'); void row2.offsetWidth; row2.classList.add('flash'); }
+}
+
+window.cancelAdd = function() {
+  document.getElementById('reasonModal').classList.remove('open');
+  pendingAddIndex = -1;
+  pendingAddVal = 0;
+}
+
+window.deleteMember = function(i) {
+  var m = members[i];
+  if (!confirm(m.name + 'さんを削除しますか？この操作は取り消せません（履歴も全て削除されます）。')) return;
+  pushUndo();
+  members.splice(i, 1);
+  render();
+  saveData();
+}
+
+window.resolveAll = function(i) {
+  pushUndo();
+  for (var j = 0; j < members[i].penalties.length; j++) members[i].penalties[j].resolved = true;
+  members[i].unresolved = 0;
+  updateCells(i);
+  refreshDetail(i);
+  saveData();
+}
+
+function updateCells(i) {
+  var tc = document.getElementById('total-' + i);
+  if (tc) { tc.textContent = members[i].total === 0 ? '-' : members[i].total; tc.className = 'total-cell' + (members[i].total === 0 ? ' zero' : ''); }
+  var uc = document.getElementById('unresolved-' + i);
+  if (uc) { uc.textContent = members[i].total === 0 ? '-' : members[i].unresolved; uc.className = 'total-cell' + (members[i].unresolved === 0 ? ' zero' : ''); }
+}
+
+window.openModal = function() {
+  document.getElementById('modalOverlay').classList.add('open');
+  setTimeout(function() { document.getElementById('newName').focus(); }, 100);
+}
+window.closeModal = function() {
+  document.getElementById('modalOverlay').classList.remove('open');
+  document.getElementById('newName').value = '';
+}
+window.addMember = function() {
+  var name = document.getElementById('newName').value.trim();
+  if (!name) return;
+  members.push({ name: name, total: 0, geibinkan: 0, unresolved: 0, male: false, gen: currentGen, open: false, penalties: [] });
+  closeModal();
+  render();
+  saveData();
+}
+
+window.exportCSV = function() {
+  var csv = '名前,期,累計P,迎賓館P,未解消P,#,P数,発生日,解消期限,状態\n';
+  for (var i = 0; i < members.length; i++) {
+    var m = members[i];
+    if (m.penalties.length === 0) {
+      csv += m.name + ',' + m.gen + '期,' + m.total + ',' + m.geibinkan + ',' + m.unresolved + ',,,,,\n';
+    } else {
+      for (var j = 0; j < m.penalties.length; j++) {
+        var p = m.penalties[j];
+        var dl = deadlineInfo(p.date);
+        var status = p.resolved ? '解消済' : (dl.diff !== undefined && dl.diff < 0 ? '期限切れ' : '未解消');
+        csv += m.name + ',' + m.gen + '期,' + m.total + ',' + m.geibinkan + ',' + m.unresolved + ',' + (j+1) + ',' + p.amount + ',' + p.date + ',' + dl.text + ',' + status + '\n';
+      }
+    }
+  }
+  var a = document.createElement('a');
+  try { a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], {type:'text/csv;charset=utf-8;'})); }
+  catch(e) { a.href = 'data:text/csv;charset=utf-8,\uFEFF' + encodeURIComponent(csv); }
+  a.download = 'penalty.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') { closeModal(); cancelAdd(); } });
+
+// ボタンのイベント登録
+document.getElementById('tab-notice').addEventListener('click', function() { window.switchTab('notice'); });
+document.getElementById('tab-unresolved').addEventListener('click', function() { window.switchTab('unresolved'); });
+document.getElementById('tab-64').addEventListener('click', function() { window.switchTab('64'); });
+document.getElementById('tab-65').addEventListener('click', function() { window.switchTab('65'); });
+document.getElementById('tab-66').addEventListener('click', function() { window.switchTab('66'); });
+document.getElementById('unlockBtn').addEventListener('click', function() { window.tryUnlock(); });
+document.getElementById('lockBtn').addEventListener('click', function() { window.lockMode(); });
+document.getElementById('undoBtn').addEventListener('click', function() { undoAction(); });
+document.getElementById('pwInput').addEventListener('keydown', function(e) { if(e.key==='Enter') window.tryUnlock(); });
+</script>
+</body>
+</html>
